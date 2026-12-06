@@ -16,7 +16,7 @@ SECRET_KEY = os.getenv('SECRET_KEY', 'fallback-dev-key-change-in-production')
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.getenv('DEBUG', 'False') == 'True'
 
-RENDER_EXTERNAL_HOSTNAME = os.getenv('RENDER_EXTERNAL_HOSTNAME', 'architect-backend-46dm.onrender.com')
+RENDER_EXTERNAL_HOSTNAME = os.getenv('RENDER_EXTERNAL_HOSTNAME', 'https://architect-db.onrender.com/')
 
 ALLOWED_HOSTS = [
     'localhost',
