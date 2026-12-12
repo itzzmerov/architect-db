@@ -675,8 +675,71 @@ class PublicAppSettingsView(APIView):
 class PreMadeDesignListView(generics.ListAPIView):
     serializer_class = PreMadeDesignSerializer
     permission_classes = [permissions.IsAuthenticated]
+
     def get_queryset(self):
+        # Start with the base queryset of active, unsold designs
         queryset = PreMadeDesign.objects.filter(is_active=True, is_sold=False).order_by('-created_at')
+        
+        # 1. Exact Match Filters
+        house_type = self.request.query_params.get('house_type')
+        if house_type:
+            queryset = queryset.filter(house_type=house_type)
+            
+        design_style = self.request.query_params.get('design_style')
+        if design_style:
+            queryset = queryset.filter(design_style=design_style)
+            
+        lot_classification = self.request.query_params.get('lot_classification')
+        if lot_classification:
+            queryset = queryset.filter(lot_classification=lot_classification)
+            
+        zoning_type = self.request.query_params.get('zoning_type')
+        if zoning_type:
+            queryset = queryset.filter(zoning_type=zoning_type)
+
+        # 2. Range Filters (with safe float conversion to prevent crashes)
+        min_floor_area = self.request.query_params.get('min_floor_area')
+        if min_floor_area:
+            try:
+                queryset = queryset.filter(floor_area__gte=float(min_floor_area))
+            except ValueError:
+                pass
+                
+        max_floor_area = self.request.query_params.get('max_floor_area')
+        if max_floor_area:
+            try:
+                queryset = queryset.filter(floor_area__lte=float(max_floor_area))
+            except ValueError:
+                pass
+
+        min_lot_area = self.request.query_params.get('min_lot_area')
+        if min_lot_area:
+            try:
+                queryset = queryset.filter(lot_area_min__gte=float(min_lot_area))
+            except ValueError:
+                pass
+                
+        max_lot_area = self.request.query_params.get('max_lot_area')
+        if max_lot_area:
+            try:
+                queryset = queryset.filter(lot_area_max__lte=float(max_lot_area))
+            except ValueError:
+                pass
+
+        min_budget = self.request.query_params.get('min_budget')
+        if min_budget:
+            try:
+                queryset = queryset.filter(budget_min__gte=float(min_budget))
+            except ValueError:
+                pass
+                
+        max_budget = self.request.query_params.get('max_budget')
+        if max_budget:
+            try:
+                queryset = queryset.filter(budget_max__lte=float(max_budget))
+            except ValueError:
+                pass
+
         return queryset
 
 class PreMadeDesignDetailView(generics.RetrieveAPIView):
