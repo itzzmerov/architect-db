@@ -5,14 +5,16 @@ class DesignRequestSerializer(serializers.ModelSerializer):
     client_name = serializers.SerializerMethodField()
     designer_name = serializers.SerializerMethodField()
     proposals_count = serializers.SerializerMethodField()
-    has_my_proposal = serializers.SerializerMethodField() # 🔧 Added
+    has_my_proposal = serializers.SerializerMethodField()
     
     class Meta:
         model = DesignRequest
         fields = [
             'id', 'pre_made_design', 'client', 'designer', 'project_title', 'status',
-            'date_submitted', 'date_updated', 'house_type', 'num_storeys', 'num_rooms',
-            'floor_area', 'cover_image', 'design_file', 'lot_area', 'lot_images',
+            'date_submitted', 'date_updated', 'house_type', 'house_style', 'num_storeys', 'num_rooms',
+            'floor_area', 'cover_image', 'design_file', 
+            'spatial_requirements', 'design_preferences', 'reference_images', # 🔧 NEW
+            'lot_area', 'lot_images',
             'location_address', 'latitude', 'longitude', 'lot_classification',
             'terrain_type', 'zoning_type', 'has_hoa_rules', 'hoa_rules_details',
             'design_style', 'preferred_preferences', 'additional_notes',
@@ -153,10 +155,11 @@ class AppSettingsSerializer(serializers.ModelSerializer):
 class PreMadeDesignSerializer(serializers.ModelSerializer):
     designer_name = serializers.SerializerMethodField()
     designer_profile_picture = serializers.SerializerMethodField()
-    sold_to_name = serializers.SerializerMethodField() # 🔧 MUST be in the fields list below
+    sold_to_name = serializers.SerializerMethodField()
     
     # Human-readable labels
     house_type_display = serializers.CharField(source='get_house_type_display', read_only=True)
+    house_style_display = serializers.CharField(source='get_house_style_display', read_only=True) # 🔧 NEW
     design_style_display = serializers.CharField(source='get_design_style_display', read_only=True)
     lot_classification_display = serializers.CharField(source='get_lot_classification_display', read_only=True)
     zoning_type_display = serializers.CharField(source='get_zoning_type_display', read_only=True)
@@ -167,6 +170,7 @@ class PreMadeDesignSerializer(serializers.ModelSerializer):
             'id', 'designer', 'designer_name', 'designer_profile_picture',
             'project_title', 'cover_images', 'design_file',
             'house_type', 'house_type_display',
+            'house_style', 'house_style_display', # 🔧 NEW
             'num_storeys', 'num_rooms',
             'design_style', 'design_style_display',
             'floor_area', 'budget_min', 'budget_max',
@@ -175,6 +179,8 @@ class PreMadeDesignSerializer(serializers.ModelSerializer):
             'lot_classification', 'lot_classification_display',
             'terrain_types',
             'zoning_type', 'zoning_type_display',
+            'spatial_requirements', # 🔧 NEW
+            'design_preferences', # 🔧 NEW
             'is_active', 'is_sold', 'sold_to_name', 'sold_date',
             'created_at', 'updated_at'
         ]
@@ -191,6 +197,7 @@ class PreMadeDesignSerializer(serializers.ModelSerializer):
             return f"{obj.sold_to.first_name} {obj.sold_to.last_name}"
         return None
 
+
 class DesignPurchaseSerializer(serializers.ModelSerializer):
     client_name = serializers.SerializerMethodField()
     client_profile_picture = serializers.SerializerMethodField()
@@ -200,9 +207,10 @@ class DesignPurchaseSerializer(serializers.ModelSerializer):
     designer_id = serializers.IntegerField(source='design.designer.id', read_only=True)
     designer_name = serializers.SerializerMethodField()
     
-    # 🔧 NEW: Add all the missing design fields
     house_type = serializers.CharField(source='design.house_type', read_only=True)
     house_type_display = serializers.CharField(source='design.get_house_type_display', read_only=True)
+    house_style = serializers.CharField(source='design.house_style', read_only=True) # 🔧 NEW
+    house_style_display = serializers.CharField(source='design.get_house_style_display', read_only=True) # 🔧 NEW
     num_rooms = serializers.IntegerField(source='design.num_rooms', read_only=True)
     num_storeys = serializers.IntegerField(source='design.num_storeys', read_only=True)
     floor_area = serializers.FloatField(source='design.floor_area', read_only=True)
@@ -210,10 +218,13 @@ class DesignPurchaseSerializer(serializers.ModelSerializer):
     design_style = serializers.CharField(source='design.design_style', read_only=True)
     design_style_display = serializers.CharField(source='design.get_design_style_display', read_only=True)
     
+    spatial_requirements = serializers.JSONField(source='design.spatial_requirements', read_only=True) # 🔧 NEW
+    design_preferences = serializers.JSONField(source='design.design_preferences', read_only=True) # 🔧 NEW
+    
     lot_classification = serializers.CharField(source='design.lot_classification', read_only=True)
     lot_classification_display = serializers.CharField(source='design.get_lot_classification_display', read_only=True)
     
-    terrain_types = serializers.JSONField(source='design.terrain_types', read_only=True) # 🔧 List of terrain types
+    terrain_types = serializers.JSONField(source='design.terrain_types', read_only=True)
     
     zoning_type = serializers.CharField(source='design.zoning_type', read_only=True)
     zoning_type_display = serializers.CharField(source='design.get_zoning_type_display', read_only=True)
@@ -229,10 +240,12 @@ class DesignPurchaseSerializer(serializers.ModelSerializer):
             'id', 'design', 'design_title', 'design_cover_image',
             'client', 'client_name', 'client_profile_picture',
             'designer_id', 'designer_name',
-            'house_type', 'house_type_display', 'num_rooms', 'num_storeys', 'floor_area',
+            'house_type', 'house_type_display', 'house_style', 'house_style_display', 
+            'num_rooms', 'num_storeys', 'floor_area',
             'design_style', 'design_style_display',
+            'spatial_requirements', 'design_preferences', # 🔧 NEW
             'lot_classification', 'lot_classification_display',
-            'terrain_types', # 🔧 NEW
+            'terrain_types',
             'zoning_type', 'zoning_type_display',
             'lot_area_min', 'lot_area_max', 'budget_min', 'budget_max',
             'price_offered', 'message', 'status', 'created_at'

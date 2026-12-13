@@ -18,13 +18,25 @@ class DesignRequest(models.Model):
         ('purchased', 'Purchased (Pre-made Design)'),
     ]
 
+    # 🔧 UPDATED: New House Type options
     HOUSE_TYPE_CHOICES = [
-        ('single_detached', 'Single Detached'),
-        ('duplex', 'Duplex'),
-        ('townhouse', 'Townhouse'),
         ('bungalow', 'Bungalow'),
-        ('condo_unit', 'Condo Unit'),
-        ('renovation', 'Renovation/Remodeling'),
+        ('two_storey', 'Two-Storey'),
+        ('duplex', 'Duplex'),
+        ('studio', 'Studio'),
+    ]
+
+    # 🔧 NEW: House Style options
+    HOUSE_STYLE_CHOICES = [
+        ('modern', 'Modern'),
+        ('ranch', 'Ranch'),
+        ('mid_century_modern', 'Mid-Century Modern'),
+        ('cape_cod', 'Cape Cod'),
+        ('tudor', 'Tudor'),
+        ('mediterranean', 'Mediterranean'),
+        ('contemporary', 'Contemporary'),
+        ('colonial', 'Colonial'),
+        ('log_home', 'Log Home'),
     ]
 
     DESIGN_STYLE_CHOICES = [
@@ -55,11 +67,17 @@ class DesignRequest(models.Model):
 
     # --- House Details ---
     house_type = models.CharField(max_length=50, choices=HOUSE_TYPE_CHOICES)
+    house_style = models.CharField(max_length=50, choices=HOUSE_STYLE_CHOICES, blank=True, null=True) # 🔧 NEW
     num_storeys = models.IntegerField(default=1)
     num_rooms = models.IntegerField(default=1)
     floor_area = models.DecimalField(max_digits=10, decimal_places=2, help_text="in square meters")
     cover_image = models.URLField(blank=True, null=True, help_text="URL to cover image (Cloudinary)")
     design_file = models.URLField(blank=True, null=True, help_text="URL to the 3D design file or placeholder image")
+    
+    # 🔧 NEW: Array fields for new form selections
+    spatial_requirements = models.JSONField(default=list, blank=True, null=True, help_text="List of spatial requirements")
+    design_preferences = models.JSONField(default=list, blank=True, null=True, help_text="List of design preferences")
+    reference_images = models.JSONField(default=list, blank=True, null=True, help_text="List of Cloudinary URLs for reference images")
     
     # --- Lot Information ---
     lot_area = models.DecimalField(max_digits=10, decimal_places=2, help_text="in square meters")
@@ -76,8 +94,8 @@ class DesignRequest(models.Model):
     hoa_rules_details = models.TextField(blank=True, null=True)
 
     # --- Design Preferences ---
-    design_style = models.CharField(max_length=50, choices=DESIGN_STYLE_CHOICES)
-    preferred_preferences = models.TextField(help_text="Comma separated list, e.g., 'Open Kitchen, Large Windows, Garden'") 
+    design_style = models.CharField(max_length=50, choices=DESIGN_STYLE_CHOICES, blank=True, null=True) # Kept for backward compatibility
+    preferred_preferences = models.TextField(help_text="Comma separated list, e.g., 'Open Kitchen, Large Windows, Garden'", blank=True, null=True) 
     additional_notes = models.TextField(blank=True, null=True)
 
     # --- Budget & Timeline ---
@@ -165,12 +183,25 @@ class AppSettings(models.Model):
         pass
 
 class PreMadeDesign(models.Model):
+    # 🔧 UPDATED: New House Type options
     HOUSE_TYPE_CHOICES = (
-        ('single_detached', 'Single Detached'),
-        ('duplex', 'Duplex'),
-        ('townhouse', 'Townhouse'),
         ('bungalow', 'Bungalow'),
-        ('condo_unit', 'Condo Unit'),
+        ('two_storey', 'Two-Storey'),
+        ('duplex', 'Duplex'),
+        ('studio', 'Studio'),
+    )
+    
+    # 🔧 NEW: House Style options
+    HOUSE_STYLE_CHOICES = (
+        ('modern', 'Modern'),
+        ('ranch', 'Ranch'),
+        ('mid_century_modern', 'Mid-Century Modern'),
+        ('cape_cod', 'Cape Cod'),
+        ('tudor', 'Tudor'),
+        ('mediterranean', 'Mediterranean'),
+        ('contemporary', 'Contemporary'),
+        ('colonial', 'Colonial'),
+        ('log_home', 'Log Home'),
     )
     
     DESIGN_STYLE_CHOICES = (
@@ -221,11 +252,16 @@ class PreMadeDesign(models.Model):
     design_file = models.URLField(blank=True, null=True, help_text="URL to the 3D design file or placeholder image")
     
     # Design Specifications
-    house_type = models.CharField(max_length=20, choices=HOUSE_TYPE_CHOICES)
+    house_type = models.CharField(max_length=50, choices=HOUSE_TYPE_CHOICES)
+    house_style = models.CharField(max_length=50, choices=HOUSE_STYLE_CHOICES, blank=True, null=True) # 🔧 NEW
     num_storeys = models.IntegerField(default=1)
     num_rooms = models.IntegerField(default=1)
-    design_style = models.CharField(max_length=30, choices=DESIGN_STYLE_CHOICES)
+    design_style = models.CharField(max_length=50, choices=DESIGN_STYLE_CHOICES, blank=True, null=True)
     floor_area = models.FloatField(help_text="Floor area in square meters")
+    
+    # 🔧 NEW: Array fields for new form selections
+    spatial_requirements = models.JSONField(default=list, blank=True, null=True, help_text="List of spatial requirements")
+    design_preferences = models.JSONField(default=list, blank=True, null=True, help_text="List of design preferences")
     
     # Budget
     budget_min = models.FloatField(null=True, blank=True)
@@ -239,7 +275,7 @@ class PreMadeDesign(models.Model):
     lot_area_min = models.FloatField(help_text="Minimum lot area required (sqm)")
     lot_area_max = models.FloatField(help_text="Maximum lot area suitable (sqm)")
     lot_classification = models.CharField(
-        max_length=20, 
+        max_length=50, 
         choices=LOT_CLASSIFICATION_CHOICES,
         blank=True,
         null=True
@@ -250,15 +286,12 @@ class PreMadeDesign(models.Model):
         help_text="List of suitable terrain types"
     )
     zoning_type = models.CharField(
-        max_length=20, 
+        max_length=50, 
         choices=ZONING_TYPE_CHOICES,
         blank=True,
         null=True
     )
 
-    is_sold = models.BooleanField(default=False, help_text="True if a client has been approved to buy this design")
-
-    # Status
     is_active = models.BooleanField(default=True)
     is_sold = models.BooleanField(default=False, help_text="True if a client has been approved to buy this design")
     sold_to = models.ForeignKey(CustomUser, on_delete=models.SET_NULL, null=True, blank=True, related_name='purchased_designs')

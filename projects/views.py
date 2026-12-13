@@ -101,16 +101,22 @@ class DesignRequestCreateView(generics.CreateAPIView):
 
     def create(self, request, *args, **kwargs):
         lot_images_files = request.FILES.getlist('lot_images')
+        reference_images_files = request.FILES.getlist('reference_images') # 🔧 NEW
+        
         mutable_data = request.data.copy()
         if 'lot_images' in mutable_data:
             del mutable_data['lot_images']
+        if 'reference_images' in mutable_data: # 🔧 NEW
+            del mutable_data['reference_images']
 
         with transaction.atomic():
             serializer = self.get_serializer(data=mutable_data)
             serializer.is_valid(raise_exception=True)
             
-            instance = serializer.save(client=request.user, status='waiting', lot_images=[])
+            # Initialize both image lists as empty
+            instance = serializer.save(client=request.user, status='waiting', lot_images=[], reference_images=[])
             
+            # Process Lot Images
             lot_image_urls = []
             for file in lot_images_files:
                 try:
@@ -125,11 +131,29 @@ class DesignRequestCreateView(generics.CreateAPIView):
             
             if lot_image_urls:
                 instance.lot_images = lot_image_urls
-                instance.save()
+
+            # 🔧 NEW: Process Reference Images
+            reference_image_urls = []
+            for file in reference_images_files:
+                try:
+                    upload_result = cloudinary.uploader.upload(
+                        file,
+                        folder=f'projects/reference_images/design_{instance.id}',
+                        resource_type='auto'
+                    )
+                    reference_image_urls.append(upload_result['secure_url'])
+                except Exception as e:
+                    print(f"Cloudinary upload error for reference image: {e}")
+            
+            if reference_image_urls:
+                instance.reference_images = reference_image_urls
+
+            instance.save()
                 
             response_serializer = self.get_serializer(instance)
             headers = self.get_success_headers(response_serializer.data)
             return Response(response_serializer.data, status=status.HTTP_201_CREATED, headers=headers)
+
 
 class DesignRequestDetailView(generics.RetrieveAPIView):
     serializer_class = DesignRequestSerializer
@@ -675,71 +699,8 @@ class PublicAppSettingsView(APIView):
 class PreMadeDesignListView(generics.ListAPIView):
     serializer_class = PreMadeDesignSerializer
     permission_classes = [permissions.IsAuthenticated]
-
     def get_queryset(self):
-        # Start with the base queryset of active, unsold designs
         queryset = PreMadeDesign.objects.filter(is_active=True, is_sold=False).order_by('-created_at')
-        
-        # 1. Exact Match Filters
-        house_type = self.request.query_params.get('house_type')
-        if house_type:
-            queryset = queryset.filter(house_type=house_type)
-            
-        design_style = self.request.query_params.get('design_style')
-        if design_style:
-            queryset = queryset.filter(design_style=design_style)
-            
-        lot_classification = self.request.query_params.get('lot_classification')
-        if lot_classification:
-            queryset = queryset.filter(lot_classification=lot_classification)
-            
-        zoning_type = self.request.query_params.get('zoning_type')
-        if zoning_type:
-            queryset = queryset.filter(zoning_type=zoning_type)
-
-        # 2. Range Filters (with safe float conversion to prevent crashes)
-        min_floor_area = self.request.query_params.get('min_floor_area')
-        if min_floor_area:
-            try:
-                queryset = queryset.filter(floor_area__gte=float(min_floor_area))
-            except ValueError:
-                pass
-                
-        max_floor_area = self.request.query_params.get('max_floor_area')
-        if max_floor_area:
-            try:
-                queryset = queryset.filter(floor_area__lte=float(max_floor_area))
-            except ValueError:
-                pass
-
-        min_lot_area = self.request.query_params.get('min_lot_area')
-        if min_lot_area:
-            try:
-                queryset = queryset.filter(lot_area_min__gte=float(min_lot_area))
-            except ValueError:
-                pass
-                
-        max_lot_area = self.request.query_params.get('max_lot_area')
-        if max_lot_area:
-            try:
-                queryset = queryset.filter(lot_area_max__lte=float(max_lot_area))
-            except ValueError:
-                pass
-
-        min_budget = self.request.query_params.get('min_budget')
-        if min_budget:
-            try:
-                queryset = queryset.filter(budget_min__gte=float(min_budget))
-            except ValueError:
-                pass
-                
-        max_budget = self.request.query_params.get('max_budget')
-        if max_budget:
-            try:
-                queryset = queryset.filter(budget_max__lte=float(max_budget))
-            except ValueError:
-                pass
-
         return queryset
 
 class PreMadeDesignDetailView(generics.RetrieveAPIView):
@@ -801,15 +762,18 @@ class UsePreMadeDesignView(APIView):
             return Response({"detail": "Design not found."}, status=status.HTTP_404_NOT_FOUND)
         
         designer_name = f"{design.designer.first_name} {design.designer.last_name}"
-        
-        # 🔧 UPDATED: Safely get the first cover image, or None if the list is empty
         first_cover_image = design.cover_images[0] if design.cover_images else None
         
         design_request = DesignRequest.objects.create(
             client=request.user, project_title=f"Based on: {design.project_title}",
-            house_type=design.house_type, design_style=design.design_style, floor_area=design.floor_area,
+            house_type=design.house_type, 
+            house_style=design.house_style, # 🔧 NEW
+            design_style=design.design_style, 
+            floor_area=design.floor_area,
             num_storeys=design.num_storeys, num_rooms=design.num_rooms, budget_min=design.budget_min, budget_max=design.budget_max,
-            cover_image=first_cover_image, # 🔧 UPDATED
+            cover_image=first_cover_image,
+            spatial_requirements=design.spatial_requirements, # 🔧 NEW
+            design_preferences=design.design_preferences, # 🔧 NEW
             lot_area=design.lot_area_min, location_address="To be determined",
             preferred_preferences="Based on pre-made design specifications",
             additional_notes=f"Client selected pre-made design: {design.project_title} by {designer_name}.",
@@ -882,19 +846,19 @@ class CreateProjectFromPurchaseView(APIView):
             return Response({"detail": "Approved purchase not found."}, status=status.HTTP_404_NOT_FOUND)
             
         design = purchase.design
-        
-        # 🔧 UPDATED: Safely get the first cover image from the list
         fallback_cover = design.cover_images[0] if design.cover_images else None
         
         design_request = DesignRequest.objects.create(
             client=request.user, designer=design.designer, pre_made_design=design,
             project_title=request.data.get('project_title', f"Customization: {design.project_title}"),
             status='purchased',
-            house_type=request.data.get('house_type', design.house_type), design_style=request.data.get('design_style', design.design_style),
+            house_type=request.data.get('house_type', design.house_type), 
+            house_style=request.data.get('house_style', design.house_style), # 🔧 NEW
+            design_style=request.data.get('design_style', design.design_style),
             floor_area=request.data.get('floor_area', design.floor_area), num_storeys=request.data.get('num_storeys', design.num_storeys),
             num_rooms=request.data.get('num_rooms', design.num_rooms), budget_min=request.data.get('budget_min', design.budget_min),
             budget_max=request.data.get('budget_max', design.budget_max), 
-            cover_image=request.data.get('cover_image') or fallback_cover, # 🔧 UPDATED
+            cover_image=request.data.get('cover_image') or fallback_cover,
             design_file=request.data.get('design_file') or design.design_file, lot_area=request.data.get('lot_area', design.lot_area_min),
             location_address=request.data.get('location_address', "To be provided"), latitude=request.data.get('latitude'),
             longitude=request.data.get('longitude'), lot_classification=request.data.get('lot_classification'),
@@ -903,7 +867,9 @@ class CreateProjectFromPurchaseView(APIView):
             hoa_rules_details=request.data.get('hoa_rules_details', ''),
             preferred_preferences=request.data.get('preferred_preferences', 'Based on pre-made design, open to revisions'),
             additional_notes=request.data.get('additional_notes', purchase.message or ''),
-            target_completion_date=request.data.get('target_completion_date'), lot_images=[]
+            target_completion_date=request.data.get('target_completion_date'), lot_images=[],
+            spatial_requirements=design.spatial_requirements, # 🔧 NEW
+            design_preferences=design.design_preferences # 🔧 NEW
         )
         
         lot_images_files = request.FILES.getlist('lot_images')

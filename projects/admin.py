@@ -4,7 +4,7 @@ from .models import DesignRequest, Notification, Message, PreMadeDesign, DesignP
 @admin.register(DesignRequest)
 class DesignRequestAdmin(admin.ModelAdmin):
     list_display = ('project_title', 'client', 'designer', 'status', 'house_type', 'date_submitted')
-    list_filter = ('status', 'house_type', 'design_style', 'date_submitted')
+    list_filter = ('status', 'house_type', 'house_style', 'design_style', 'date_submitted')
     search_fields = ('project_title', 'client__username', 'designer__username', 'location_address')
     list_editable = ('status',)
     
@@ -13,11 +13,11 @@ class DesignRequestAdmin(admin.ModelAdmin):
             'fields': ('client', 'designer', 'project_title', 'status', 'date_submitted')
         }),
         ('House Details', {
-            'fields': ('house_type', 'num_storeys', 'num_rooms', 'floor_area', 'cover_image')
+            'fields': ('house_type', 'house_style', 'num_storeys', 'num_rooms', 'floor_area', 'cover_image')
         }),
-        ('Design Files', {
-            'fields': ('design_file',),
-            'description': 'Paste the Cloudinary URL of the .glb 3D model here. Ensure it uses "raw/upload".'
+        ('Design Files & References', {
+            'fields': ('design_file', 'reference_images'),
+            'description': 'Paste the Cloudinary URL of the .glb 3D model here. Reference images are stored as JSON arrays.'
         }),
         ('Lot Information', {
             'fields': (
@@ -30,7 +30,8 @@ class DesignRequestAdmin(admin.ModelAdmin):
             'classes': ('collapse',)
         }),
         ('Design Preferences', {
-            'fields': ('design_style', 'preferred_preferences', 'additional_notes')
+            'fields': ('design_style', 'spatial_requirements', 'design_preferences', 'preferred_preferences', 'additional_notes'),
+            'description': 'Spatial requirements and design preferences are stored as JSON arrays.'
         }),
         ('Budget & Timeline', {
             'fields': ('budget_min', 'budget_max', 'target_completion_date')
@@ -58,17 +59,17 @@ class PreMadeDesignAdmin(admin.ModelAdmin):
         'project_title',
         'designer',
         'house_type',
-        'design_style',
+        'house_style',
         'floor_area',
         'price_range',
         'budget_range',
         'is_active',
         'is_sold',      
-        'sold_to',      
         'created_at'
     ]
     list_filter = [
         'house_type',
+        'house_style',
         'design_style',
         'lot_classification',
         'zoning_type',
@@ -92,7 +93,7 @@ class PreMadeDesignAdmin(admin.ModelAdmin):
             'fields': (
                 'designer',
                 'project_title',
-                'cover_image',
+                'cover_images', # 🔧 FIXED: Changed from cover_image to cover_images
                 'design_file',
                 'is_active'
             )
@@ -108,11 +109,19 @@ class PreMadeDesignAdmin(admin.ModelAdmin):
         ('Design Specifications', {
             'fields': (
                 'house_type',
+                'house_style', # 🔧 NEW
                 'design_style',
                 'num_storeys',
                 'num_rooms',
                 'floor_area'
             )
+        }),
+        ('New Form Fields (JSON)', {
+            'fields': (
+                'spatial_requirements', # 🔧 NEW
+                'design_preferences'     # 🔧 NEW
+            ),
+            'description': 'Array fields for new form selections (stored as JSON strings in the database).'
         }),
         ('Pricing & Budget', {
             'fields': (
