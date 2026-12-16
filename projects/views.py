@@ -101,20 +101,17 @@ class DesignRequestCreateView(generics.CreateAPIView):
 
     def create(self, request, *args, **kwargs):
         lot_images_files = request.FILES.getlist('lot_images')
-        reference_images_files = request.FILES.getlist('reference_images') # 🔧 NEW
         
         mutable_data = request.data.copy()
         if 'lot_images' in mutable_data:
             del mutable_data['lot_images']
-        if 'reference_images' in mutable_data: # 🔧 NEW
-            del mutable_data['reference_images']
 
         with transaction.atomic():
             serializer = self.get_serializer(data=mutable_data)
             serializer.is_valid(raise_exception=True)
             
-            # Initialize both image lists as empty
-            instance = serializer.save(client=request.user, status='waiting', lot_images=[], reference_images=[])
+            # Initialize lot_images as empty
+            instance = serializer.save(client=request.user, status='waiting', lot_images=[])
             
             # Process Lot Images
             lot_image_urls = []
@@ -131,24 +128,7 @@ class DesignRequestCreateView(generics.CreateAPIView):
             
             if lot_image_urls:
                 instance.lot_images = lot_image_urls
-
-            # 🔧 NEW: Process Reference Images
-            reference_image_urls = []
-            for file in reference_images_files:
-                try:
-                    upload_result = cloudinary.uploader.upload(
-                        file,
-                        folder=f'projects/reference_images/design_{instance.id}',
-                        resource_type='auto'
-                    )
-                    reference_image_urls.append(upload_result['secure_url'])
-                except Exception as e:
-                    print(f"Cloudinary upload error for reference image: {e}")
-            
-            if reference_image_urls:
-                instance.reference_images = reference_image_urls
-
-            instance.save()
+                instance.save()
                 
             response_serializer = self.get_serializer(instance)
             headers = self.get_success_headers(response_serializer.data)
@@ -762,24 +742,24 @@ class UsePreMadeDesignView(APIView):
             return Response({"detail": "Design not found."}, status=status.HTTP_404_NOT_FOUND)
         
         designer_name = f"{design.designer.first_name} {design.designer.last_name}"
-        first_cover_image = design.cover_images[0] if design.cover_images else None
         
         design_request = DesignRequest.objects.create(
             client=request.user, project_title=f"Based on: {design.project_title}",
             house_type=design.house_type, 
-            house_style=design.house_style, # 🔧 NEW
+            house_style=design.house_style,
             design_style=design.design_style, 
             floor_area=design.floor_area,
-            num_storeys=design.num_storeys, num_rooms=design.num_rooms, budget_min=design.budget_min, budget_max=design.budget_max,
-            cover_image=first_cover_image,
-            spatial_requirements=design.spatial_requirements, # 🔧 NEW
-            design_preferences=design.design_preferences, # 🔧 NEW
+            cover_images=design.cover_images,
+            spatial_requirements=design.spatial_requirements or [],
+            spatial_counts=design.spatial_counts or {},
+            design_preferences=design.design_preferences or [],
             lot_area=design.lot_area_min, location_address="To be determined",
             preferred_preferences="Based on pre-made design specifications",
             additional_notes=f"Client selected pre-made design: {design.project_title} by {designer_name}.",
             status='waiting'
         )
         return Response(DesignRequestSerializer(design_request).data, status=status.HTTP_201_CREATED)
+
 
 class RequestDesignPurchaseView(APIView):
     permission_classes = [permissions.IsAuthenticated]
@@ -846,30 +826,33 @@ class CreateProjectFromPurchaseView(APIView):
             return Response({"detail": "Approved purchase not found."}, status=status.HTTP_404_NOT_FOUND)
             
         design = purchase.design
-        fallback_cover = design.cover_images[0] if design.cover_images else None
         
         design_request = DesignRequest.objects.create(
             client=request.user, designer=design.designer, pre_made_design=design,
             project_title=request.data.get('project_title', f"Customization: {design.project_title}"),
             status='purchased',
             house_type=request.data.get('house_type', design.house_type), 
-            house_style=request.data.get('house_style', design.house_style), # 🔧 NEW
+            house_style=request.data.get('house_style', design.house_style),
             design_style=request.data.get('design_style', design.design_style),
-            floor_area=request.data.get('floor_area', design.floor_area), num_storeys=request.data.get('num_storeys', design.num_storeys),
-            num_rooms=request.data.get('num_rooms', design.num_rooms), budget_min=request.data.get('budget_min', design.budget_min),
-            budget_max=request.data.get('budget_max', design.budget_max), 
-            cover_image=request.data.get('cover_image') or fallback_cover,
-            design_file=request.data.get('design_file') or design.design_file, lot_area=request.data.get('lot_area', design.lot_area_min),
-            location_address=request.data.get('location_address', "To be provided"), latitude=request.data.get('latitude'),
-            longitude=request.data.get('longitude'), lot_classification=request.data.get('lot_classification'),
-            terrain_type=request.data.get('terrain_type'), zoning_type=request.data.get('zoning_type'),
+            floor_area=request.data.get('floor_area', design.floor_area),
+            cover_images=design.cover_images,
+            design_file=request.data.get('design_file') or design.design_file, 
+            lot_area=request.data.get('lot_area', design.lot_area_min),
+            location_address=request.data.get('location_address', "To be provided"), 
+            latitude=request.data.get('latitude'),
+            longitude=request.data.get('longitude'), 
+            lot_classification=request.data.get('lot_classification'),
+            terrain_type=request.data.get('terrain_type'), 
+            zoning_type=request.data.get('zoning_type'),
             has_hoa_rules=str(request.data.get('has_hoa_rules', False)).lower() in ['true', '1', 'yes'],
             hoa_rules_details=request.data.get('hoa_rules_details', ''),
             preferred_preferences=request.data.get('preferred_preferences', 'Based on pre-made design, open to revisions'),
             additional_notes=request.data.get('additional_notes', purchase.message or ''),
-            target_completion_date=request.data.get('target_completion_date'), lot_images=[],
-            spatial_requirements=design.spatial_requirements, # 🔧 NEW
-            design_preferences=design.design_preferences # 🔧 NEW
+            target_completion_date=request.data.get('target_completion_date'), 
+            lot_images=[],
+            spatial_requirements=design.spatial_requirements or [],
+            spatial_counts=design.spatial_counts or {},
+            design_preferences=design.design_preferences or []
         )
         
         lot_images_files = request.FILES.getlist('lot_images')

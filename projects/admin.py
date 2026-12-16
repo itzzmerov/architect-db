@@ -13,11 +13,15 @@ class DesignRequestAdmin(admin.ModelAdmin):
             'fields': ('client', 'designer', 'project_title', 'status', 'date_submitted')
         }),
         ('House Details', {
-            'fields': ('house_type', 'house_style', 'num_storeys', 'num_rooms', 'floor_area', 'cover_image')
+            'fields': ('house_type', 'house_style', 'floor_area', 'cover_images')
         }),
-        ('Design Files & References', {
-            'fields': ('design_file', 'reference_images'),
-            'description': 'Paste the Cloudinary URL of the .glb 3D model here. Reference images are stored as JSON arrays.'
+        ('Design Files', {
+            'fields': ('design_file',),
+            'description': 'Cloudinary URL of the .glb 3D model.'
+        }),
+        ('Spatial & Design Preferences', {
+            'fields': ('spatial_requirements', 'spatial_counts', 'design_preferences', 'design_style', 'preferred_preferences', 'additional_notes'),
+            'description': 'Spatial requirements and counts are stored as JSON.'
         }),
         ('Lot Information', {
             'fields': (
@@ -28,10 +32,6 @@ class DesignRequestAdmin(admin.ModelAdmin):
         ('HOA Rules', {
             'fields': ('has_hoa_rules', 'hoa_rules_details'),
             'classes': ('collapse',)
-        }),
-        ('Design Preferences', {
-            'fields': ('design_style', 'spatial_requirements', 'design_preferences', 'preferred_preferences', 'additional_notes'),
-            'description': 'Spatial requirements and design preferences are stored as JSON arrays.'
         }),
         ('Budget & Timeline', {
             'fields': ('budget_min', 'budget_max', 'target_completion_date')
@@ -93,7 +93,7 @@ class PreMadeDesignAdmin(admin.ModelAdmin):
             'fields': (
                 'designer',
                 'project_title',
-                'cover_images', # 🔧 FIXED: Changed from cover_image to cover_images
+                'cover_images',
                 'design_file',
                 'is_active'
             )
@@ -109,19 +109,18 @@ class PreMadeDesignAdmin(admin.ModelAdmin):
         ('Design Specifications', {
             'fields': (
                 'house_type',
-                'house_style', # 🔧 NEW
+                'house_style',
                 'design_style',
-                'num_storeys',
-                'num_rooms',
                 'floor_area'
             )
         }),
-        ('New Form Fields (JSON)', {
+        ('Spatial & Design Preferences (JSON)', {
             'fields': (
-                'spatial_requirements', # 🔧 NEW
-                'design_preferences'     # 🔧 NEW
+                'spatial_requirements',
+                'spatial_counts',
+                'design_preferences'
             ),
-            'description': 'Array fields for new form selections (stored as JSON strings in the database).'
+            'description': 'Array/Dict fields for new form selections (stored as JSON in the database).'
         }),
         ('Pricing & Budget', {
             'fields': (
@@ -169,7 +168,6 @@ class PreMadeDesignAdmin(admin.ModelAdmin):
         elif obj.budget_max:
             return f"Up to ₱{obj.budget_max:,.0f}"
         return "Not specified"
-
 
 @admin.register(DesignPurchase)
 class DesignPurchaseAdmin(admin.ModelAdmin):
