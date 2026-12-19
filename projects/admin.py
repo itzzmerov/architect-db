@@ -4,13 +4,13 @@ from .models import DesignRequest, Notification, Message, PreMadeDesign, DesignP
 @admin.register(DesignRequest)
 class DesignRequestAdmin(admin.ModelAdmin):
     list_display = ('project_title', 'client', 'designer', 'status', 'house_type', 'date_submitted')
-    list_filter = ('status', 'house_type', 'house_style', 'design_style', 'date_submitted')
+    list_filter = ('status', 'house_type', 'house_style', 'design_style', 'is_hidden', 'date_submitted')
     search_fields = ('project_title', 'client__username', 'designer__username', 'location_address')
     list_editable = ('status',)
     
     fieldsets = (
         ('Core Information', {
-            'fields': ('client', 'designer', 'project_title', 'status', 'date_submitted')
+            'fields': ('client', 'designer', 'project_title', 'status', 'date_submitted', 'is_hidden')
         }),
         ('House Details', {
             'fields': ('house_type', 'house_style', 'floor_area', 'cover_images')

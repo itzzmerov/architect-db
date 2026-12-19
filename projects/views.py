@@ -135,7 +135,7 @@ class DesignRequestCreateView(generics.CreateAPIView):
             return Response(response_serializer.data, status=status.HTTP_201_CREATED, headers=headers)
 
 
-class DesignRequestDetailView(generics.RetrieveAPIView):
+class DesignRequestDetailView(generics.RetrieveUpdateAPIView):
     serializer_class = DesignRequestSerializer
     permission_classes = [permissions.IsAuthenticated]
 
@@ -232,10 +232,12 @@ class DesignerDashboardView(APIView):
 class AvailableRequestsListView(generics.ListAPIView):
     serializer_class = DesignRequestSerializer
     permission_classes = [permissions.IsAuthenticated]
+    
     def get_queryset(self):
         return DesignRequest.objects.filter(
             status__in=['waiting', 'pending_requests'],
-            designer__isnull=True
+            designer__isnull=True,
+            is_hidden=False
         ).order_by('-date_submitted')
 
 class UploadDesignView(APIView):

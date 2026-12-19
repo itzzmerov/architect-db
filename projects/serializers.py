@@ -19,7 +19,7 @@ class DesignRequestSerializer(serializers.ModelSerializer):
             'terrain_type', 'zoning_type', 'has_hoa_rules', 'hoa_rules_details',
             'design_style', 'preferred_preferences', 'additional_notes',
             'budget_min', 'budget_max', 'target_completion_date',
-            'designer_proposal', 'cancellation_reason',
+            'designer_proposal', 'cancellation_reason', 'is_hidden',
             'client_name', 'designer_name', 'proposals_count', 'has_my_proposal'
         ]
         read_only_fields = ['client', 'designer', 'date_submitted', 'date_updated', 'status']
@@ -75,7 +75,7 @@ class DesignRequestListSerializer(serializers.ModelSerializer):
             'client_name', 'designer_name', 'designer', 'cover_image',
             'house_type', 'floor_area', 'location_address', 'budget_min', 'budget_max',
             'proposals_count', 'has_my_proposal', 'pre_made_design',
-            'design_file',
+            'design_file', 'is_hidden'
         ]
 
     def get_cover_image(self, obj):

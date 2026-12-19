@@ -63,6 +63,9 @@ class DesignRequest(models.Model):
     date_submitted = models.DateTimeField(auto_now_add=True)
     date_updated = models.DateTimeField(auto_now=True)
 
+    # 🔧 NEW: Field to hide the request from designers
+    is_hidden = models.BooleanField(default=False, help_text="If true, the request is hidden from designers.")
+
     # --- House Details ---
     house_type = models.CharField(max_length=50, choices=HOUSE_TYPE_CHOICES)
     house_style = models.CharField(max_length=50, choices=HOUSE_STYLE_CHOICES, blank=True, null=True)
